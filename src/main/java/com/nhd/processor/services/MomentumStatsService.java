@@ -23,20 +23,20 @@ public class MomentumStatsService {
     private final StocksDataClient client;
 
     public void saveMomentumStats(List<MomentumStats> rows) {
-        client.save("/internal/momentum-stats/batch", rows);
+        client.save("/api/v1/momentum-stats/batch", rows);
     }
 
     public void saveMomentumZStats(List<MomentumZStats> rows) {
-        client.save("/internal/momentum-z-stats/batch", rows);
+        client.save("/api/v1/momentum-z-stats/batch", rows);
     }
 
     public void saveMomentumZStatsScores(List<MomentumZStatsScore> rows) {
-        client.save("/internal/momentum-z-scores/batch", rows);
+        client.save("/api/v1/momentum-z-scores/batch", rows);
     }
 
     public Page<MomentumStats> getMomentumStatsForDate(LocalDate date, List<String> tickers, Pageable pageable) {
         return client.page(
-            "/internal/momentum-stats/date",
+            "/api/v1/momentum-stats/date",
             new DataQuery(date, tickers, null, null, pageable.getPageNumber(), pageable.getPageSize()),
             pageable,
             new ParameterizedTypeReference<DataPage<MomentumStats>>() {}
@@ -45,7 +45,7 @@ public class MomentumStatsService {
 
     public MomentumZStats getMomentumZStatsForDate(LocalDate date, String tickerListName) {
         return client.post(
-            "/internal/momentum-z-stats/date",
+            "/api/v1/momentum-z-stats/date",
             new DataQuery(date, null, null, tickerListName, 0, 1),
             new ParameterizedTypeReference<OptionalResult>() {}
         ).value();

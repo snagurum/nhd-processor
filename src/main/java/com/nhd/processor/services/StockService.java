@@ -17,7 +17,7 @@ public class StockService {
 
     public List<String> getAllActiveTickers() {
         return client.post(
-            "/internal/active-tickers"
+            "/api/v1/active-tickers"
             ,Map.of()
             ,new ParameterizedTypeReference<List<String>>() {}
         );

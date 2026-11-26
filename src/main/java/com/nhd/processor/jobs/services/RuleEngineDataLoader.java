@@ -107,7 +107,7 @@ public class RuleEngineDataLoader {
                 }
                 case "STOCK_STATS" -> {
                     List<StockStats> existing = (List<StockStats>) context.computeIfAbsent("stockStatsList", k -> new ArrayList<>());
-                    existing.addAll(stockStatsService.getStockStatsFromDate(startDate, tickers));
+                    existing.addAll(stockStatsService.getStockStatsForDate(startDate, tickers));
                 }
                 case "MOMENTUM_STATS" -> { // identifierName is tickerListName
                     List<MomentumStats> existingMomentumStats = (List<MomentumStats>) context.computeIfAbsent("momentumStatsList", k -> new ArrayList<>());

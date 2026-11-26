@@ -27,7 +27,7 @@ public class StockPriceService {
 
     public void saveAll(List<StockPrice> rows) {
         client.save(
-            "/internal/stock-prices/batch"
+            "/api/v1/stock-prices/batch"
             , rows
         );
     }
@@ -56,7 +56,7 @@ public class StockPriceService {
             , pageable.getPageSize()
         );
         return client.page(
-            "/internal/stock-prices/date"
+            "/api/v1/stock-prices/date"
             , query
             , pageable
             , new ParameterizedTypeReference<DataPage<StockPrice>>() {}
@@ -73,7 +73,7 @@ public class StockPriceService {
             , pageable.getPageSize()
         );
         return client.page(
-            "/internal/stock-prices/ticker"
+            "/api/v1/stock-prices/ticker"
             , query
             , pageable
             , new ParameterizedTypeReference<DataPage<StockPrice>>() {}
@@ -90,7 +90,7 @@ public class StockPriceService {
             , properties.getPaginationPageSize()
         );
         return client.post(
-            "/internal/stock-prices/tickers"
+            "/api/v1/stock-prices/tickers"
             , query
             , new ParameterizedTypeReference<Map<String, List<StockPrice>>>() {}
         );

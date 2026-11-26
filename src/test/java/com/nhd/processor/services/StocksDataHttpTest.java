@@ -42,13 +42,13 @@ class StocksDataHttpTest {
     void setup() {
         RestTemplate http = new RestTemplate();
         server = MockRestServiceServer.bindTo(http).build();
-        client = new StocksDataClient(http, "http://localhost:8082/stocks/", 2);
+        client = new StocksDataClient(http, "http://localhost:8082/stocksdata/", 2);
         prices = new StockPriceService(client, new ProcessorProperties());
     }
 
     @Test
     void readsTypedDatePageIncludingDecimalAndDate() {
-        server.expect(requestTo("http://localhost:8082/stocks/internal/stock-prices/date"))
+        server.expect(requestTo("http://localhost:8082/stocksdata/api/v1/stock-prices/date"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(content().json("""
                     {"date":"2026-01-01","tickers":["TCS","INFY"],"page":1,"size":1}
@@ -66,11 +66,11 @@ class StocksDataHttpTest {
 
     @Test
     void groupedHistoryAndMissingZStatsUseStableWireTypes() {
-        server.expect(requestTo("http://localhost:8082/stocks/internal/stock-prices/tickers"))
+        server.expect(requestTo("http://localhost:8082/stocksdata/api/v1/stock-prices/tickers"))
                 .andRespond(withSuccess("""
 {"TCS":[{"ticker":"TCS","priceDate":"2026-01-01"}]}
 """,MediaType.APPLICATION_JSON));
-        server.expect(requestTo("http://localhost:8082/stocks/internal/momentum-z-stats/date"))
+        server.expect(requestTo("http://localhost:8082/stocksdata/api/v1/momentum-z-stats/date"))
                 .andRespond(withSuccess("""
 {"value":null}
 """,MediaType.APPLICATION_JSON));
@@ -93,7 +93,7 @@ class StocksDataHttpTest {
         expectBatch("""
 [{"ticker":"A"},{"ticker":"B"}]
 """);
-        server.expect(requestTo("http://localhost:8082/stocks/internal/stock-prices/batch"))
+        server.expect(requestTo("http://localhost:8082/stocksdata/api/v1/stock-prices/batch"))
                 .andRespond(withServerError());
         assertThrows(HttpServerErrorException.class,()->persistence.flushData(buffer,true));
         server.verify();
@@ -128,7 +128,7 @@ class StocksDataHttpTest {
     }
 
     private void expectBatch(String json) {
-        server.expect(requestTo("http://localhost:8082/stocks/internal/stock-prices/batch"))
+        server.expect(requestTo("http://localhost:8082/stocksdata/api/v1/stock-prices/batch"))
                 .andExpect(method(HttpMethod.POST)).andExpect(content().json(json,false))
                 .andRespond(withSuccess());
     }

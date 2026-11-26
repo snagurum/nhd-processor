@@ -27,17 +27,17 @@ public class StockStatsService {
 
     public void saveAll(List<StockStats> rows) {
         client.save(
-            "/internal/stock-stats/batch"
+            "/api/v1/stock-stats/batch"
             , rows
         );
     }
 
-    public List<StockStats> getStockStatsFromDate(LocalDate date, List<String> tickers) {
+    public List<StockStats> getStockStatsForDate(LocalDate date, List<String> tickers) {
         List<StockStats> results = new ArrayList<>();
         Page<StockStats> page;
         int pageNumber = 0;
         do {
-            page = getStockStatsFromDate(date
+            page = getStockStatsForDate(date
                 , tickers
                 , PageRequest.of(pageNumber++, properties.getPaginationPageSize())
             );
@@ -46,7 +46,7 @@ public class StockStatsService {
         return results;
     }
 
-    public Page<StockStats> getStockStatsFromDate(LocalDate date, List<String> tickers, Pageable pageable) {
+    public Page<StockStats> getStockStatsForDate(LocalDate date, List<String> tickers, Pageable pageable) {
         DataQuery query = new DataQuery(
             date
             , tickers
@@ -56,7 +56,7 @@ public class StockStatsService {
             , pageable.getPageSize()
         );
         return client.page(
-            "/internal/stock-stats/date"
+            "/api/v1/stock-stats/date"
             , query
             , pageable
             , new ParameterizedTypeReference<DataPage<StockStats>>() {}
@@ -73,7 +73,7 @@ public class StockStatsService {
             , pageable.getPageSize()
         );
         return client.page(
-            "/internal/stock-stats/ticker"
+            "/api/v1/stock-stats/ticker"
             , query
             , pageable
             , new ParameterizedTypeReference<DataPage<StockStats>>() {}
@@ -89,7 +89,7 @@ public class StockStatsService {
             , properties.getPaginationPageSize()
         );
         return client.post(
-            "/internal/stock-stats/tickers"
+            "/api/v1/stock-stats/tickers"
             , query
             , new ParameterizedTypeReference<Map<String, List<StockStats>>>() {}
         );
