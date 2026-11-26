@@ -9,9 +9,11 @@ import com.nhd.processor.models.MomentumZStats;
 import com.nhd.processor.models.MomentumZStatsScore;
 import com.nhd.processor.models.StockPrice;
 import com.nhd.processor.models.StockStats;
+import com.nhd.processor.models.StrategyRunner;
 import com.nhd.processor.services.MomentumStatsService;
 import com.nhd.processor.services.StockPriceService;
 import com.nhd.processor.services.StockStatsService;
+import com.nhd.processor.services.StrategyService;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
@@ -47,6 +49,7 @@ public class RuleEngineDataLoader {
     private final StockPriceService stockPriceService;
     private final StockStatsService stockStatsService;
     private final MomentumStatsService momentumStatsService;
+    private final StrategyService strategyService;
     private final ObjectMapper objectMapper;
     private final ProcessorProperties properties;
 
@@ -55,6 +58,7 @@ public class RuleEngineDataLoader {
         , StockPriceService stockPriceService
         , StockStatsService stockStatsService
         , MomentumStatsService momentumStatsService
+        , StrategyService strategyService
         , ObjectMapper objectMapper
         , ProcessorProperties properties){
         this.loaderUrl = loaderUrl;
@@ -63,6 +67,7 @@ public class RuleEngineDataLoader {
         this.objectMapper = objectMapper;
         this.stockStatsService = stockStatsService;
         this.momentumStatsService = momentumStatsService;
+        this.strategyService = strategyService;
         this.properties = properties;
     }
 
@@ -85,7 +90,7 @@ public class RuleEngineDataLoader {
     }
 
     @SuppressWarnings("unchecked")
-    public void loadSourceTableDataForFromDate(Map<String, Object> context, RuleDTO rule, LocalDate startDate, List<String> tickers, String tickerListName) {
+    public void loadSourceTableDataForFromDate(Map<String, Object> context, RuleDTO rule, LocalDate startDate, List<String> tickers, String identifierName) {
         if (rule.getSourceTables() == null) return;
         String[] sourceTables = rule.getSourceTables().split(",");
 
@@ -104,24 +109,37 @@ public class RuleEngineDataLoader {
                     List<StockStats> existing = (List<StockStats>) context.computeIfAbsent("stockStatsList", k -> new ArrayList<>());
                     existing.addAll(stockStatsService.getStockStatsFromDate(startDate, tickers));
                 }
-                case "MOMENTUM_STATS" -> {
+                case "MOMENTUM_STATS" -> { // identifierName is tickerListName
                     List<MomentumStats> existingMomentumStats = (List<MomentumStats>) context.computeIfAbsent("momentumStatsList", k -> new ArrayList<>());
                     existingMomentumStats.addAll(getMomentumStatsForDate(startDate,tickers));
-                    context.put("tickerListName", tickerListName);
+                    context.put("tickerListName", identifierName);
                     context.put("priceDate", startDate);
                 }
-                case "MOMENTUM_Z_STATS" -> {
-                    context.put("momentumZStats",getMomentumZStatsForDate(startDate, tickerListName));
-                    context.put("tickerListName", tickerListName);
+                case "MOMENTUM_Z_STATS" -> { // identifierName is tickerListName
+                    context.put("momentumZStats",getMomentumZStatsForDate(startDate, identifierName));
+                    context.put("tickerListName", identifierName);
                     context.put("priceDate", startDate);
+                }
+                case "STRATEGY_PORTFOLIO", "STRATEGY_PORTFOLIO_BALANCE", "STRATEGY_TRADE" -> {
+                    String strategyRunnerName = context.get("strategyRunner") instanceof StrategyRunner runner
+                        ? runner.getName()
+                        : identifierName;
+                    if ("STRATEGY_PORTFOLIO".equals(sourceTable.trim())) {
+                        context.put("strategyPortfolioList",
+                            new ArrayList<>(strategyService.getStrategyPortfolios(strategyRunnerName)));
+                    } else if ("STRATEGY_PORTFOLIO".equals(sourceTable.trim())) {
+                        context.put("strategyTradesList", strategyService.getStrategyTrades(strategyRunnerName));
+                    } else {
+                        context.put("strategyPortfolioBalanceList", strategyService.getStrategyPortfolioBalances(strategyRunnerName));
+                    }
+                    context.put("strategyRunnerName", strategyRunnerName);
                 }
             }
         }
     }
 
-
     @SuppressWarnings("unchecked")
-    public void loadSourceTableDataForTicker(Map<String,Object> context, RuleDTO rule, String ticker, LocalDate startDate, String tickerListName){
+    public void loadSourceTableDataForTicker(Map<String,Object> context, RuleDTO rule, String ticker, LocalDate startDate){
         List<String> sourceTables = List.of(rule.getSourceTables().split(","));
         for (String sourceTable : sourceTables) {
             switch(sourceTable.trim() ){  
@@ -139,7 +157,6 @@ public class RuleEngineDataLoader {
             }
         }
     }
-
 
     @SuppressWarnings("unchecked")
     public List<Map<String,Object>> loadSourceDestDataForTickers(RuleDTO rule, List<String> tickers, LocalDate startDate){
@@ -177,7 +194,6 @@ public class RuleEngineDataLoader {
         });
         return allContexts;
     }
-
 
     public void loadDestTable(Map<String,Object> context, RuleDTO rule, String tickerListName){
         List<String> sourceTables = rule.getSourceTables() == null
@@ -228,14 +244,14 @@ public class RuleEngineDataLoader {
             for (String destination : destinationTable.split(",")) {
                 switch (destination.trim()) {
                     case "STRATEGY_TRADE" -> context.put("strategyTradeList", new ArrayList<>());
-                    case "STRATEGY_PORTFOLIO" -> context.put("strategyPortfolioList", new ArrayList<>());
+                    case "STRATEGY_PORTFOLIO" -> context.computeIfAbsent("strategyPortfolioList", key -> new ArrayList<>());
+                    case "STRATEGY_PORTFOLIO_BALANCE" -> context.computeIfAbsent("strategyPortfolioBalanceList", key -> new ArrayList<>());
                     default -> {
                     }
                 }
             }
         }
     }
-
 
     public List<LoadBspTickerDTO> getLoaderBsp(LocalDate date, List<String> tickers){
         String baseUrl = this.loaderUrl + "/bsp/search?date={date}&tickers={ticker}&size={limit}&page={page}";
@@ -264,8 +280,6 @@ public class RuleEngineDataLoader {
         return bspTickers;
     }
 
-
-
     public List<MomentumStats> getMomentumStatsForDate(LocalDate date, List<String> tickers){
         int pageNumber = 0, pageSize = properties.getPaginationPageSize();
         Page<MomentumStats> momentumStatsPage;
@@ -279,12 +293,10 @@ public class RuleEngineDataLoader {
         return momentumStats;
     }
 
-
     public MomentumZStats getMomentumZStatsForDate(LocalDate date, String tickerListName){
         MomentumZStats momentumZStats = momentumStatsService.getMomentumZStatsForDate(date, tickerListName);
         return momentumZStats;
     }
-
 
     public List<StockPrice> getStockPricesForTicker(String ticker, LocalDate date){
         int pageNumber = 0, pageSize = properties.getPaginationPageSize();
@@ -298,7 +310,6 @@ public class RuleEngineDataLoader {
         } while (stockPricePage.hasNext());
         return stockPrices;
     }
-
     
     public List<StockStats> getStockStatsForTicker(String ticker, LocalDate date){
         int pageNumber = 0, pageSize = properties.getPaginationPageSize();

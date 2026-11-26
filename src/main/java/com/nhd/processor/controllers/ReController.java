@@ -3,6 +3,8 @@ package com.nhd.processor.controllers;
 import com.nhd.processor.dto.RuleDTO;
 import com.nhd.processor.services.RuleService;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -24,6 +26,7 @@ import java.util.List;
 @RequestMapping("api/v1/rule")
 @AllArgsConstructor
 public class ReController {
+    private static final Logger log = LoggerFactory.getLogger(ReController.class);
 
     private RuleService ruleService;
 

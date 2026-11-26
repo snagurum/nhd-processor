@@ -20,10 +20,10 @@ public class StrategyRunner {
     private String ruleName;
     private String tickerListName;
     private BigDecimal initialFund;
-    private BigDecimal currentFund;
     private Integer rebalanceValue;
     private String rebalancePeriod;
     private Integer noOfStocks;
     private LocalDate startDate;
+    private LocalDate lastCalibrationDate;
     private LocalDate endDate;
 }

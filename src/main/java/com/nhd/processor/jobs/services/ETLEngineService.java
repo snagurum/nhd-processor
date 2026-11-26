@@ -6,15 +6,16 @@ import com.nhd.processor.models.JobRunner;
 import com.nhd.processor.models.StrategyRunner;
 import com.nhd.processor.models.TickerList;
 import com.nhd.processor.re.services.RuleEngineService;
+import com.nhd.processor.repository.TickerListRepository;
 import com.nhd.processor.services.RuleService;
 import com.nhd.processor.services.StockService;
+import com.nhd.processor.services.StrategyService;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import lombok.AllArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -30,7 +31,6 @@ import java.util.stream.Collectors;
 
 @Service
 @AllArgsConstructor
-@Slf4j
 public class ETLEngineService {
     private static final Logger log = LoggerFactory.getLogger(ETLEngineService.class);
 
@@ -39,7 +39,9 @@ public class ETLEngineService {
     private final RuleEngineDataLoader ruleEngineDataLoaderService;
     private final DbPersistenceService dbPersistenceService;
     private final StockService stockService;
+    private final StrategyService strategyService;
     private final ProcessorProperties properties;
+    private final TickerListRepository tickerListRepository;
 
     public void executeJobRunner(JobRunner jobRunner, LocalDate fromDate){
         executeJobRunner(jobRunner, null, fromDate);
@@ -68,7 +70,7 @@ public class ETLEngineService {
                     executeRuleForFromDate(rule, startDate, null, tickerListName);
                 else executeRuleForFromDate(rule, startDate, tickers, tickerListName);
             }else{
-                executeRuleForTickersParallelRE(rule, tickers, fromDate, tickerListName);
+                executeRuleForTickersInParallel(rule, tickers, fromDate, tickerListName);
             }
         }
     }
@@ -98,15 +100,19 @@ public class ETLEngineService {
         }
 
         NavigableSet<LocalDate> tradingDates = new TreeSet<>(ruleEngineDataLoaderService.getDistinctTradingDates().keySet());
-        DbPersistenceService.PersistenceBuffer buffer = dbPersistenceService.newBuffer();
         boolean monthly = "MONTHLY".equals(period);
+        strategyService.deleteStrategyRecords(strategyRunner.getId());
         startDate.datesUntil(endDate.plusDays(1))
             .filter(date -> value == (monthly ? date.getDayOfMonth() : date.getDayOfWeek().getValue() % 7 + 1))
             .map(tradingDates::ceiling)
             .filter(Objects::nonNull)
             .distinct()
-            .forEach(date -> executeRuleForFromDate(rule, date, strategyRunner, buffer));
-        dbPersistenceService.flushData(buffer, true);
+            .forEach(date ->{
+                log.trace("{}, Executing rule {} for date {}",strategyRunner.getName(),rule.getName(), date);
+                DbPersistenceService.PersistenceBuffer buffer = dbPersistenceService.newBuffer();
+                executeRuleForFromDate(rule, date, strategyRunner, buffer);
+                dbPersistenceService.flushData(buffer, true);
+            });
     }
 
     public void executeRuleForFromDate(RuleDTO rule, LocalDate startDate , List<String> tickers, String tickerListName){
@@ -127,7 +133,16 @@ public class ETLEngineService {
         Map<String, Object> context = new HashMap<>();
         context.put("strategyRunner", strategyRunner);
         context.put("priceDate", date);
-        executeRuleForDate(rule, date, null, strategyRunner.getTickerListName(), context, buffer);
+        String tickerListName = strategyRunner.getTickerListName();
+        List<String> tickers = null;
+        if (tickerListName != null && !tickerListName.isBlank() && !"ALL".equals(tickerListName)) {
+            TickerList tickerList = tickerListRepository.findByName(tickerListName)
+                .orElseThrow(() -> new IllegalArgumentException("TickerList not found with name: " + tickerListName));
+            tickers = List.of(tickerList.getTickerList().split(","));
+        }
+
+        log.trace("tickerListName = {} , [{}]" , tickerListName, tickers    );
+        executeRuleForDate(rule, date, tickers, tickerListName, context, buffer);
     }
 
     private void executeRuleForDate(RuleDTO rule, LocalDate date, List<String> tickers, String tickerListName,
@@ -147,7 +162,7 @@ public class ETLEngineService {
         }
 
         for (String ticker : tickers) {
-            ruleEngineDataLoaderService.loadSourceTableDataForTicker(context, rule, ticker, startDate, tickerListName);
+            ruleEngineDataLoaderService.loadSourceTableDataForTicker(context, rule, ticker, startDate);
             ruleEngineDataLoaderService.loadDestTable(context, rule, tickerListName);
             ruleEngineService.executeRule(context, rule);
             dbPersistenceService.peristData(buffer, false, context, rule.getDestinationTable());
@@ -155,12 +170,11 @@ public class ETLEngineService {
         dbPersistenceService.peristData(buffer, true, context, rule.getDestinationTable());
     }
 
-    public void executeRuleForTickersParallelRE(RuleDTO rule, List<String> tickers, LocalDate startDate, String tickerListName) {
+    public void executeRuleForTickersInParallel(RuleDTO rule, List<String> tickers, LocalDate startDate, String tickerListName) {
         DbPersistenceService.PersistenceBuffer buffer = dbPersistenceService.newBuffer();
         if (tickers.size() == 1 && "***ALL***".equals(tickers.get(0))) {
             tickers = stockService.getAllActiveTickers();
         }
-
         int chunkSize = properties.getEtlTickerChunkSize();
 
         for (int i = 0; i < tickers.size(); i += chunkSize) {

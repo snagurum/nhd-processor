@@ -7,11 +7,13 @@ import com.nhd.processor.models.MomentumZStatsScore;
 import com.nhd.processor.models.StockPrice;
 import com.nhd.processor.models.StockStats;
 import com.nhd.processor.models.StrategyPortfolio;
+import com.nhd.processor.models.StrategyPortfolioBalance;
+import com.nhd.processor.models.StrategyRunner;
 import com.nhd.processor.models.StrategyTrade;
 import com.nhd.processor.services.MomentumStatsService;
-import com.nhd.processor.services.PortfolioService;
 import com.nhd.processor.services.StockPriceService;
 import com.nhd.processor.services.StockStatsService;
+import com.nhd.processor.services.StrategyService;
 
 import org.springframework.stereotype.Service;
 
@@ -32,7 +34,7 @@ public class DbPersistenceService {
     private final StockStatsService stockStatsService;
     private final StockPriceService stockPriceService;
     private final MomentumStatsService momentumStatsService;
-    private final PortfolioService portfolioService;
+    private final StrategyService strategyService;
     private final ProcessorProperties properties;
 
     public PersistenceBuffer newBuffer(){
@@ -86,20 +88,32 @@ public class DbPersistenceService {
             momentumZStatsScoreList.clear();
         }
 
-        Deque<StrategyPortfolio> strategyPortfolios = (Deque<StrategyPortfolio>) buffer.cachedDBdata.get("strategyPortfolioList");
+        List<StrategyPortfolio> strategyPortfolios = (List<StrategyPortfolio>) buffer.cachedDBdata.get("strategyPortfolioList");
         if (strategyPortfolios != null && (flushAnyways || strategyPortfolios.size() > properties.getPersistenceFlushStrategyPortfolio())) {
-            while (!strategyPortfolios.isEmpty()) {
-                portfolioService.savePortfolio(strategyPortfolios.getFirst());
-                strategyPortfolios.removeFirst();
-            }
+            strategyService.savePortfolios(strategyPortfolios);
+            // if(strategyPortfolios.size()>0) log.info("saving data strategyPortfolios count = {}, priceDate = {}", strategyPortfolios.size(), strategyPortfolios.get(0).getTicker());
+            strategyPortfolios.clear();
         }
 
-        Deque<StrategyTrade> strategyTrades = (Deque<StrategyTrade>) buffer.cachedDBdata.get("strategyTradeList");
+        List<StrategyRunner> strategyRunnerList = (List<StrategyRunner>) buffer.cachedDBdata.get("strategyRunnerList");
+        if (strategyRunnerList != null) {
+            strategyService.saveStrategyRunners(strategyRunnerList);
+            // log.info("saving data strategyRunner = {}", strategyRunnerList);
+            strategyRunnerList.clear();
+        }
+
+        List<StrategyTrade> strategyTrades = (List<StrategyTrade>) buffer.cachedDBdata.get("strategyTradeList");
         if (strategyTrades != null && (flushAnyways || strategyTrades.size() > properties.getPersistenceFlushStrategyTrade())) {
-            while (!strategyTrades.isEmpty()) {
-                portfolioService.saveTrade(strategyTrades.getFirst());
-                strategyTrades.removeFirst();
-            }
+            strategyService.saveTrades(strategyTrades);
+            // if(strategyTrades.size()>0) log.info("saving data strategyTrades count = {}, priceDate = {}", strategyTrades.size(), strategyTrades.get(0).getTicker());
+            strategyTrades.clear();
+        }
+
+        List<StrategyPortfolioBalance> strategyPortfolioBalances = (List<StrategyPortfolioBalance>) buffer.cachedDBdata.get("strategyPortfolioBalanceList");
+        if (strategyPortfolioBalances != null && (flushAnyways || strategyPortfolioBalances.size() > properties.getPersistenceFlushStrategyPortfolioBalance())) {
+            strategyService.saveStrategyPortfolioBalances(strategyPortfolioBalances);
+            // if(strategyTrades.size()>0) log.info("saving data strategyTrades count = {}, priceDate = {}", strategyTrades.size(), strategyTrades.get(0).getTicker());
+            strategyPortfolioBalances.clear();
         }
 
     }
@@ -173,9 +187,9 @@ public class DbPersistenceService {
             if ("STRATEGY_PORTFOLIO".equals(destinationTable)) {
                 List<StrategyPortfolio> incomingData = (List<StrategyPortfolio>) context.get("strategyPortfolioList");
                 if (incomingData == null || incomingData.isEmpty()) continue;
-                Deque<StrategyPortfolio> strategyPortfolios = (Deque<StrategyPortfolio>) buffer.cachedDBdata.computeIfAbsent(
+                List<StrategyPortfolio> strategyPortfolios = (List<StrategyPortfolio>) buffer.cachedDBdata.computeIfAbsent(
                     "strategyPortfolioList",
-                    key -> new ArrayDeque<StrategyPortfolio>()
+                    key -> new ArrayList<StrategyPortfolio>()
                 );
                 strategyPortfolios.addAll(incomingData);
             }
@@ -183,11 +197,31 @@ public class DbPersistenceService {
             if ("STRATEGY_TRADE".equals(destinationTable)) {
                 List<StrategyTrade> incomingData = (List<StrategyTrade>) context.get("strategyTradeList");
                 if (incomingData == null || incomingData.isEmpty()) continue;
-                Deque<StrategyTrade> strategyTrades = (Deque<StrategyTrade>) buffer.cachedDBdata.computeIfAbsent(
+                List<StrategyTrade> strategyTrades = (List<StrategyTrade>) buffer.cachedDBdata.computeIfAbsent(
                     "strategyTradeList",
-                    key -> new ArrayDeque<StrategyTrade>()
+                    key -> new ArrayList<StrategyTrade>()
                 );
                 strategyTrades.addAll(incomingData);
+            }
+
+            if ("STRATEGY_RUNNER".equals(destinationTable)) {
+                StrategyRunner incomingData = (StrategyRunner) context.get("strategyRunner");
+                if (incomingData == null ) continue;
+                List<StrategyRunner> strategyRunnerList = (List<StrategyRunner>) buffer.cachedDBdata.computeIfAbsent(
+                    "strategyRunnerList",
+                    key -> new ArrayList<StrategyRunner>()
+                );
+                strategyRunnerList.add(incomingData);
+            }
+
+            if ("STRATEGY_PORTFOLIO_BALANCE".equals(destinationTable)) {
+                List<StrategyPortfolioBalance> incomingData = (List<StrategyPortfolioBalance>) context.get("strategyPortfolioBalanceList");
+                if (incomingData == null ) continue;
+                List<StrategyPortfolioBalance> strategyPortfolioBalanceList = (List<StrategyPortfolioBalance>) buffer.cachedDBdata.computeIfAbsent(
+                    "strategyPortfolioBalanceList",
+                    key -> new ArrayList<StrategyPortfolioBalance>()
+                );
+                strategyPortfolioBalanceList.addAll(incomingData);
             }
 
             clearContext = true;

@@ -1,5 +1,7 @@
 package com.nhd.processor.models;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -15,10 +17,12 @@ import java.time.LocalDate;
 public class StrategyPortfolio {
 
     private Long id;
-    private String stockName;
+    private String ticker;
     private BigDecimal quantity;
     private BigDecimal averagePrice;
-    private LocalDate rebalanceDate;
+    @JsonProperty("date")
     private LocalDate executionDate;
+    private LocalDate rebalanceDate;
+    private LocalDate inActiveDate;
     private Long strategyRunnerId;
 }

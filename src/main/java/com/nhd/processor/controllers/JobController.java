@@ -16,7 +16,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import lombok.extern.slf4j.Slf4j;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.net.URI;
 import java.time.Instant;
@@ -30,8 +32,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 @RestController
 @RequestMapping("runJob")
-@Slf4j
 public class JobController {
+    private static final Logger log = LoggerFactory.getLogger(JobController.class);
 
     private final JobRunnerService jobRunnerService;
     private final ETLEngineService eTLEngineService;
@@ -103,7 +105,7 @@ public class JobController {
             log.error("JobRunner {} failed", job.jobName(), e);
         } finally {
             jobStatus.set(new JobRunnerStatus(false, job.jobName(), job.startedAt(), Instant.now(), outcome));
-            log.info("/jobRunner({}) finished in {} seconds with status {}", job.jobName(),
+            log.info("/jobRunner({}) finished in {} minutes with status {}", job.jobName(),
                 TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos)/60000, outcome);
         }
     }
@@ -132,7 +134,7 @@ public class JobController {
             log.error("Strategy execution failed for runner {}", strategyRunner.getId(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Strategy execution failed");
         } finally {
-            log.info("/strategyRunner({})  finished in {} seconds"
+            log.info("/strategyRunner({})  finished in {} minutes"
                 , strategyRunner.getName()
                 , TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos)/60000
             );
