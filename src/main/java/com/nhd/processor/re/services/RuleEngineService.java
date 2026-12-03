@@ -2,14 +2,11 @@ package com.nhd.processor.re.services;
 
 import com.nhd.processor.dto.RuleDTO;
 import com.nhd.processor.dto.RuleItemDTO;
-import com.nhd.processor.models.StockPrice;
 import com.nhd.processor.models.StrategyPortfolio;
 import com.nhd.processor.models.StrategyRunner;
 import com.nhd.processor.models.StrategyTrade;
 
 import org.springframework.stereotype.Service;
-
-import lombok.extern.slf4j.Slf4j;
 
 import org.mvel2.MVEL;
 import org.mvel2.ParserConfiguration;
@@ -25,7 +22,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Service
-@Slf4j
 public class RuleEngineService {
     private static final Logger log = LoggerFactory.getLogger(RuleEngineService.class);
 
@@ -106,7 +102,7 @@ public class RuleEngineService {
                 }
             }
         } catch (Exception e) {
-            log.error("Error... context = {}", context.get("stockPriceList"), e);
+            log.error("Error... context = {}", context.keySet(), e);
             throw e;
         }
     }

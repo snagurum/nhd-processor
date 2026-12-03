@@ -11,9 +11,11 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /** HTTP boundary for stock data. Failed requests propagate to the job runner. */
 @Component
@@ -30,6 +32,12 @@ public class StocksDataClient {
         this.http = http;
         this.url = url.replaceAll("/+$", "");
         this.batchSize = batchSize;
+    }
+
+
+    public <T> Optional<T> get(String path, ParameterizedTypeReference<T> type, Object... variables) {
+        var uri = UriComponentsBuilder.fromUriString(url + path).encode().buildAndExpand(variables).toUri();
+        return Optional.ofNullable(http.exchange(uri, HttpMethod.GET, null, type).getBody());
     }
 
     public <T> T post(String path, Object body, ParameterizedTypeReference<T> type) {

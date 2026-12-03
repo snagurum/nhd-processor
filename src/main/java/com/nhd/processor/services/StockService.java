@@ -1,8 +1,11 @@
 package com.nhd.processor.services;
 
+import com.nhd.processor.models.Stock;
 
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
+
+import jakarta.persistence.EntityNotFoundException;
 
 import lombok.RequiredArgsConstructor;
 
@@ -21,5 +24,11 @@ public class StockService {
             ,Map.of()
             ,new ParameterizedTypeReference<List<String>>() {}
         );
+    }
+
+    public Stock getStockByTickerName(String tickerName) {
+        return client.get("/api/v1/stock/?tickerName={tickerName}",
+                new ParameterizedTypeReference<Stock>() {}, tickerName)
+            .orElseThrow(() -> new EntityNotFoundException("Stock not found: " + tickerName));
     }
 }

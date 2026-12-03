@@ -17,6 +17,8 @@ import org.springframework.web.client.RestTemplate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import jakarta.persistence.EntityNotFoundException;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -42,13 +44,33 @@ class StocksDataHttpTest {
     void setup() {
         RestTemplate http = new RestTemplate();
         server = MockRestServiceServer.bindTo(http).build();
-        client = new StocksDataClient(http, "http://localhost:8082/stocksdata/", 2);
+        client = new StocksDataClient(http, "http://localhost:8080/core/ss/", 2);
         prices = new StockPriceService(client, new ProcessorProperties());
     }
 
     @Test
+    void loadsSingleStockFromCoreUsingEncodedTicker() {
+        server.expect(requestTo("http://localhost:8080/core/ss/api/v1/stock/?tickerName=M%26M"))
+            .andExpect(method(HttpMethod.GET))
+            .andRespond(withSuccess("""
+                {"id":1,"ticker":"M&M","dateOfListing":"1996-01-03","active":true}
+                """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo("http://localhost:8080/core/ss/api/v1/stock/?tickerName=MISSING"))
+            .andExpect(method(HttpMethod.GET))
+            .andRespond(withSuccess());
+
+        var service = new StockService(client);
+        var stock = service.getStockByTickerName("M&M");
+        assertEquals("M&M", stock.getTicker());
+        assertEquals(LocalDate.of(1996, 1, 3), stock.getDateOfListing());
+        assertTrue(stock.isActive());
+        assertThrows(EntityNotFoundException.class, () -> service.getStockByTickerName("MISSING"));
+        server.verify();
+    }
+
+    @Test
     void readsTypedDatePageIncludingDecimalAndDate() {
-        server.expect(requestTo("http://localhost:8082/stocksdata/api/v1/stock-prices/date"))
+        server.expect(requestTo("http://localhost:8080/core/ss/api/v1/stock-prices/date"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(content().json("""
                     {"date":"2026-01-01","tickers":["TCS","INFY"],"page":1,"size":1}
@@ -66,11 +88,11 @@ class StocksDataHttpTest {
 
     @Test
     void groupedHistoryAndMissingZStatsUseStableWireTypes() {
-        server.expect(requestTo("http://localhost:8082/stocksdata/api/v1/stock-prices/tickers"))
+        server.expect(requestTo("http://localhost:8080/core/ss/api/v1/stock-prices/tickers"))
                 .andRespond(withSuccess("""
 {"TCS":[{"ticker":"TCS","priceDate":"2026-01-01"}]}
 """,MediaType.APPLICATION_JSON));
-        server.expect(requestTo("http://localhost:8082/stocksdata/api/v1/momentum-z-stats/date"))
+        server.expect(requestTo("http://localhost:8080/core/ss/api/v1/momentum-z-stats/date"))
                 .andRespond(withSuccess("""
 {"value":null}
 """,MediaType.APPLICATION_JSON));
@@ -93,7 +115,7 @@ class StocksDataHttpTest {
         expectBatch("""
 [{"ticker":"A"},{"ticker":"B"}]
 """);
-        server.expect(requestTo("http://localhost:8082/stocksdata/api/v1/stock-prices/batch"))
+        server.expect(requestTo("http://localhost:8080/core/ss/api/v1/stock-prices/batch"))
                 .andRespond(withServerError());
         assertThrows(HttpServerErrorException.class,()->persistence.flushData(buffer,true));
         server.verify();
@@ -128,7 +150,7 @@ class StocksDataHttpTest {
     }
 
     private void expectBatch(String json) {
-        server.expect(requestTo("http://localhost:8082/stocksdata/api/v1/stock-prices/batch"))
+        server.expect(requestTo("http://localhost:8080/core/ss/api/v1/stock-prices/batch"))
                 .andExpect(method(HttpMethod.POST)).andExpect(content().json(json,false))
                 .andRespond(withSuccess());
     }

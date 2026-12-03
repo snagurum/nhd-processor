@@ -6,19 +6,17 @@ import com.nhd.processor.models.JobRunner;
 import com.nhd.processor.models.StrategyRunner;
 import com.nhd.processor.models.TickerList;
 import com.nhd.processor.re.services.RuleEngineService;
-import com.nhd.processor.repository.TickerListRepository;
 import com.nhd.processor.services.RuleService;
 import com.nhd.processor.services.StockService;
 import com.nhd.processor.services.StrategyService;
+import com.nhd.processor.services.TickerListService;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -30,9 +28,9 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 @Service
-@AllArgsConstructor
+@RequiredArgsConstructor
+@Slf4j
 public class ETLEngineService {
-    private static final Logger log = LoggerFactory.getLogger(ETLEngineService.class);
 
     private final RuleService ruleService;
     private final RuleEngineService ruleEngineService;
@@ -41,7 +39,7 @@ public class ETLEngineService {
     private final StockService stockService;
     private final StrategyService strategyService;
     private final ProcessorProperties properties;
-    private final TickerListRepository tickerListRepository;
+    private final TickerListService tickerListService;
 
     public void executeJobRunner(JobRunner jobRunner, LocalDate fromDate){
         executeJobRunner(jobRunner, null, fromDate);
@@ -49,16 +47,14 @@ public class ETLEngineService {
 
     public void executeJobRunner(JobRunner jobRunner, List<String> requestedTickers, LocalDate fromDate){
         log.info("Running JobRunner {}",jobRunner);
-        TickerList tickerList = jobRunner.getTickerList();
-        List<String> configuredTickers = (tickerList != null)
-            ? List.of(tickerList.getTickerList().split(","))
-            : new ArrayList<>();
+        String tickerListName = jobRunner.getTickerListName();
         List<String> tickers = normalizeTickers(requestedTickers);
         boolean useConfiguredTickers = tickers.isEmpty();
         if (useConfiguredTickers) {
-            tickers = configuredTickers;
+            TickerList tickerList = tickerListService.getTickerList(tickerListName)
+                .orElseThrow(() -> new IllegalArgumentException("TickerList not found with name: " + tickerListName));
+            tickers = List.of(tickerList.getTickerList().split(","));
         }
-        String tickerListName = jobRunner.getTickerList().getName();
         List<String> ruleNames = List.of(jobRunner.getRules().split(","));
 
         for (String ruleName : ruleNames) {
@@ -136,7 +132,7 @@ public class ETLEngineService {
         String tickerListName = strategyRunner.getTickerListName();
         List<String> tickers = null;
         if (tickerListName != null && !tickerListName.isBlank() && !"ALL".equals(tickerListName)) {
-            TickerList tickerList = tickerListRepository.findByName(tickerListName)
+            TickerList tickerList = tickerListService.getTickerList(tickerListName, date)
                 .orElseThrow(() -> new IllegalArgumentException("TickerList not found with name: " + tickerListName));
             tickers = List.of(tickerList.getTickerList().split(","));
         }

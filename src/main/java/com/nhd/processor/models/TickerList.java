@@ -6,21 +6,25 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
 import java.time.LocalDate;
 
-@Data
+@Getter
+@Setter
 @Entity
-@Table(name = "Ticker_List", schema = "re")
+@Table(name = "Ticker_List", schema = "re", uniqueConstraints =
+    @UniqueConstraint(name = "ticker_list_name_active_from_key", columnNames = {"name", "active_from"}))
 public class TickerList {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "name", unique = true, nullable = false, length = 255)
+    @Column(name = "name", nullable = false, length = 255)
     private String name;
 
     @Column(name = "ticker_list", columnDefinition = "TEXT")
@@ -30,5 +34,5 @@ public class TickerList {
     private boolean active = true;
 
     @Column(name = "active_from", nullable = false)
-    private LocalDate activeFrom;
+    private LocalDate activeFrom = LocalDate.now();
 }

@@ -5,25 +5,27 @@ import com.nhd.processor.services.JobRunnerService;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.RequiredArgsConstructor;
 
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 @RestController
+@RequiredArgsConstructor
 @RequestMapping("/api/v1/jobrunner")
 public class JobRunnerController {
-    private static final Logger log = LoggerFactory.getLogger(JobRunnerController.class);
-
     private final JobRunnerService jobRunnerService;
 
-    public JobRunnerController(JobRunnerService jobRunnerService) {
-        this.jobRunnerService = jobRunnerService;
-    }
 
     @GetMapping
     public ResponseEntity<List<JobRunnerResponse>> getAllJobRunners() {
@@ -96,7 +98,7 @@ public class JobRunnerController {
             jobRunner.getId(),
             jobRunner.getName(),
             jobRunner.getDescription(),
-            jobRunner.getTickerList().getName(),
+            jobRunner.getTickerListName(),
             jobRunner.getRules()
         );
     }

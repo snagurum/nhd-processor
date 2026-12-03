@@ -8,11 +8,14 @@ import com.nhd.processor.models.StrategyRunner;
 import com.nhd.processor.models.StrategyTrade;
 import com.nhd.processor.models.TickerList;
 import com.nhd.processor.re.services.RuleEngineService;
-import com.nhd.processor.repository.TickerListRepository;
 import com.nhd.processor.services.RuleService;
+import com.nhd.processor.services.StockPriceService;
 import com.nhd.processor.services.StrategyService;
+import com.nhd.processor.services.TickerListService;
 
 import org.springframework.http.HttpStatus;
+
+import org.junit.jupiter.api.Test;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -37,6 +40,25 @@ import static org.mockito.Mockito.when;
 
 class StrategyRunnerWorkflowTest {
 
+    @Test
+    void loadsOneCompleteContextPerTickerWithThreeSources() {
+        var prices = mock(StockPriceService.class);
+        var loader = spy(new RuleEngineDataLoader("http://localhost", null, prices, null, null,
+            null, null, null, new ProcessorProperties()));
+        var rule = new RuleDTO();
+        rule.setSourceTables("STOCK_PRICE,df,TRADING_DATES");
+        rule.setDestinationTable("STOCK_STATS");
+        var date = LocalDate.of(2025, 1, 6);
+        doReturn(Map.of(date, date)).when(loader).getDistinctTradingDates();
+
+        var contexts = loader.loadSourceDestDataForTickers(rule, List.of("ADOR", "AFFLE"), date);
+
+        assertEquals(2, contexts.size());
+        for (var context : contexts) {
+            assertTrue(context.keySet().containsAll(List.of("stockPriceList", "df", "tradingDatesList", "stockStatsList")));
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({"WEEKLY, 1", "MONTHLY, 5"})
     void movesScheduledSundayToNextTradingDateAndPersistsBothOutputs(String period, int value) {
@@ -45,16 +67,16 @@ class StrategyRunnerWorkflowTest {
         var strategyService = mock(StrategyService.class);
         var properties = new ProcessorProperties();
         var loader = spy(new RuleEngineDataLoader("http://localhost", null, null, null, null,
-            strategyService, null, properties));
+            strategyService, null, null, properties));
         var persistence = new DbPersistenceService(null, null, null, strategyService, properties);
-        var tickerLists = mock(TickerListRepository.class);
+        var tickerLists = mock(TickerListService.class);
         var tickerList = new TickerList();
         tickerList.setTickerList("TCS,INFY");
-        when(tickerLists.findByName("Nifty50")).thenReturn(Optional.of(tickerList));
         var etl = new ETLEngineService(rules, engine, loader, persistence, null, strategyService, properties, tickerLists);
         var controller = new JobController(null, etl, Runnable::run);
 
         LocalDate tradingDate = LocalDate.of(2025, 1, 6);
+        when(tickerLists.getTickerList("Nifty50", tradingDate)).thenReturn(Optional.of(tickerList));
         var runner = StrategyRunner.builder().id(7L).ruleName(" rebalance ")
             .name("Momentum")
             .tickerListName("Nifty50")

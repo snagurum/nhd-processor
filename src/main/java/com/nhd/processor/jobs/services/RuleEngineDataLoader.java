@@ -14,6 +14,7 @@ import com.nhd.processor.services.MomentumStatsService;
 import com.nhd.processor.services.StockPriceService;
 import com.nhd.processor.services.StockStatsService;
 import com.nhd.processor.services.StrategyService;
+import com.nhd.processor.services.StockService;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
@@ -50,6 +51,7 @@ public class RuleEngineDataLoader {
     private final StockStatsService stockStatsService;
     private final MomentumStatsService momentumStatsService;
     private final StrategyService strategyService;
+    private final StockService stockService;
     private final ObjectMapper objectMapper;
     private final ProcessorProperties properties;
 
@@ -59,15 +61,17 @@ public class RuleEngineDataLoader {
         , StockStatsService stockStatsService
         , MomentumStatsService momentumStatsService
         , StrategyService strategyService
+        , StockService stockService
         , ObjectMapper objectMapper
         , ProcessorProperties properties){
         this.loaderUrl = loaderUrl;
         this.restTemplate = restTemplate;
         this.stockPriceService = stockPriceService;
-        this.objectMapper = objectMapper;
         this.stockStatsService = stockStatsService;
         this.momentumStatsService = momentumStatsService;
         this.strategyService = strategyService;
+        this.stockService = stockService;
+        this.objectMapper = objectMapper;
         this.properties = properties;
     }
 
@@ -134,6 +138,10 @@ public class RuleEngineDataLoader {
                     }
                     context.put("strategyRunnerName", strategyRunnerName);
                 }
+                case "TRADING_DATES" ->{
+                    log.info("tradingDatesList = {}",getDistinctTradingDates().keySet());
+                    context.put("tradingDatesList", getDistinctTradingDates().keySet());
+                }
             }
         }
     }
@@ -187,10 +195,16 @@ public class RuleEngineDataLoader {
                     case "df" -> {
                         context.put("df", DF_DDMMMYYYY);
                     }
+                    case "TRADING_DATES" ->{
+                        context.put("tradingDatesList", getDistinctTradingDates().keySet());
+                    }
+                    case "STOCK" ->{
+                        context.put("stock", stockService.getStockByTickerName(ticker));
+                    }
                 }
-                loadDestTable(context, rule, null);
-                allContexts.add(context);
             }
+            loadDestTable(context, rule, null);
+            allContexts.add(context);
         });
         return allContexts;
     }

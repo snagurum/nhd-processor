@@ -1,28 +1,24 @@
 package com.nhd.processor.services;
 
 import com.nhd.processor.models.JobRunner;
-import com.nhd.processor.models.TickerList;
 import com.nhd.processor.repository.JobRunnerRepository;
-import com.nhd.processor.repository.TickerListRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import lombok.RequiredArgsConstructor;
 
 import java.util.List;
 import java.util.Optional;
 
 @Service
+@RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class JobRunnerService {
 
  
     private final JobRunnerRepository jobRunnerRepository;
-    private final TickerListRepository tickerListRepository;
-
-    public JobRunnerService(JobRunnerRepository jobRunnerRepository, TickerListRepository tickerListRepository) {
-        this.jobRunnerRepository = jobRunnerRepository;
-        this.tickerListRepository = tickerListRepository;
-    }
+    private final TickerListService tickerListService;
 
     @Transactional
     public JobRunner createJobRunner(JobRunner jobRunner, String tickerListName) {
@@ -30,10 +26,10 @@ public class JobRunnerService {
             throw new IllegalArgumentException("JobRunner with name '" + jobRunner.getName() + "' already exists.");
         }
 
-        TickerList tickerList = tickerListRepository.findByName(tickerListName)
+        tickerListService.getTickerList(tickerListName)
                 .orElseThrow(() -> new IllegalArgumentException("TickerList not found with name: " + tickerListName));
 
-        jobRunner.setTickerList(tickerList);
+        jobRunner.setTickerListName(tickerListName);
         return jobRunnerRepository.save(jobRunner);
     }
 
@@ -58,13 +54,13 @@ public class JobRunnerService {
                         throw new IllegalArgumentException("JobRunner with name '" + updatedDetails.getName() + "' already exists.");
                     }
                     
-                    if (!existingRunner.getTickerList().getName().equals(targetTickerListName)) {
+                    if (!existingRunner.getTickerListName().equals(targetTickerListName)) {
                         if (jobRunnerRepository.existsByTickerListName(targetTickerListName)) {
                             throw new IllegalArgumentException("TickerList '" + targetTickerListName + "' is already assigned to another runner.");
                         }
-                        TickerList newTickerList = tickerListRepository.findByName(targetTickerListName)
+                        tickerListService.getTickerList(targetTickerListName)
                                 .orElseThrow(() -> new IllegalArgumentException("TickerList not found: " + targetTickerListName));
-                        existingRunner.setTickerList(newTickerList);
+                        existingRunner.setTickerListName(targetTickerListName);
                     }
                     existingRunner.setName(updatedDetails.getName());
                     existingRunner.setDescription(updatedDetails.getDescription());
