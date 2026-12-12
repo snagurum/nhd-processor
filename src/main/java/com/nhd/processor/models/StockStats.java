@@ -47,7 +47,10 @@ public class StockStats {
     private BigDecimal rsi14;
 
     private BigDecimal rsi7;
-    private BigDecimal return2Volatility;
+    private BigDecimal r2v1yr;
+    private BigDecimal r2v6m;
+    private BigDecimal r2v3m;
+    private BigDecimal r2v1m;
 
     private BigDecimal dropPercentage;
 }

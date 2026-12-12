@@ -108,7 +108,8 @@ class RuleFunctionsTest {
     @Test
     void ruleEngineRegistersAllFunctionsForConditionsAndActions() {
         StockStats first = StockStats.builder().ticker("HELD").return1yr(BigDecimal.ONE).build();
-        StockStats best = StockStats.builder().ticker("NEW").return1yr(BigDecimal.TEN).build();
+        StockStats best = StockStats.builder().ticker("NEW").return1yr(BigDecimal.TEN)
+            .priceDate(LocalDate.of(2026, 11, 18)).dma50(BigDecimal.TEN).build();
         var held = StrategyPortfolio.builder().id(12L).ticker("HELD").build();
         var stale = StrategyPortfolio.builder().ticker("STALE").build();
         StockPrice price = new StockPrice();
@@ -124,14 +125,20 @@ class RuleFunctionsTest {
         item.setCondition("parseDate_ddMonyyyy('18-Nov-2026') != null");
         item.setThenValue("""
                 leaders = topBy(stockStatsList, 'return1yr', 1);
+                diff = difference(stockStatsList, strategyPortfolioList, 'ticker');
+                common = intersection(stockStatsList, strategyPortfolioList, 'ticker');
+                combined = union(['A', 'B', 'A'], ['B', 'C']);
+                exclusive = symetricDifference(['A', 'B'], ['B', 'C']);
+                descending = sort(stockStatsList, 'return1yr');
+                ascending = sort(stockStatsList, 'return1yr', 'asc');
                 filtered = filter(stockStatsList, 'return1yr', 'GreaterThan', 6.5);
-                newStocks = findNewStockStats(stockStatsList, strategyPortfolioList);
-                redemptions = findPortfoliosToRedeem(strategyPortfolioList, stockStatsList);
                 pricesByDate = mapBy(stockPriceList, 'priceDate');
                 price = pricesByDate.get(parseDate_ddMonyyyy('18-Nov-2026'));
-                portfolio = createStrategyPortfolio(price, 2, strategyRunner, null);
-                updatedPortfolio = createStrategyPortfolio(price, 3, strategyRunner, strategyPortfolioList.get(0));
-                logInfo('Selected {} at {}', [portfolio.ticker, price.ltp]);
+                matching = filterByMatchingField(stockStatsList, stockPriceList, 'dma50', 'lesserThan', 'ltp');
+                custom = filterByMatchingFields(stockStatsList, stockPriceList, ['ticker'], 'dma50', '<', 'ltp');
+                logInfo('Selected {} at {}', [price.ticker, price.ltp]);
+                parsedDecimal = toBigDecimal(' 6.5 ');
+                parsedLong = toLong(' 42 ');
                 logWarn('Runner {}', [strategyRunner.id]);
                 logTrace('Finished', []);
                 """);
@@ -143,14 +150,32 @@ class RuleFunctionsTest {
         engine.executeRule(context, rule);
 
         assertEquals(List.of(best), context.get("leaders"));
+        assertEquals(List.of(best), context.get("diff"));
+        assertEquals(List.of(first), context.get("common"));
+        assertEquals(List.of("A", "B", "C"), context.get("combined"));
+        assertEquals(List.of("A", "C"), context.get("exclusive"));
+        assertEquals(List.of(best, first), context.get("descending"));
+        assertEquals(List.of(first, best), context.get("ascending"));
         assertEquals(List.of(best), context.get("filtered"));
-        assertEquals(List.of(best), context.get("newStocks"));
-        assertEquals(List.of(stale), context.get("redemptions"));
+        assertEquals(List.of(best), context.get("matching"));
+        assertEquals(List.of(best), context.get("custom"));
+        assertThrows(IllegalArgumentException.class, () -> RuleFunctions.filterByMatchingField(
+            List.of(best), List.of(price, price), "dma50", "<", "ltp"));
+        price.setPriceDate(price.getPriceDate().plusDays(1));
+        assertTrue(RuleFunctions.filterByMatchingField(List.of(best), List.of(price), "dma50", "<", "ltp").isEmpty());
+        price.setPriceDate(best.getPriceDate());
+        assertEquals(List.of(best), RuleFunctions.findNewStockStats(List.of(first, best), List.of(held, stale)));
+        assertEquals(List.of(stale), RuleFunctions.findPortfoliosToRedeem(List.of(held, stale), List.of(first, best)));
+        assertEquals(new BigDecimal("6.5"), context.get("parsedDecimal"));
+        assertEquals(42L, context.get("parsedLong"));
+        assertNull(RuleFunctions.toBigDecimal(" "));
+        assertNull(RuleFunctions.toLong(" "));
         assertSame(price, context.get("price"));
         assertEquals(StrategyPortfolio.builder().ticker("NEW").quantity(new BigDecimal("2"))
             .averagePrice(price.getLtp()).executionDate(price.getPriceDate())
-            .strategyRunnerId(7L).build(), context.get("portfolio"));
-        var updated = (StrategyPortfolio) context.get("updatedPortfolio");
+            .strategyRunnerId(7L).build(), RuleFunctions.createStrategyPortfolio(price, 2,
+                (StrategyRunner) context.get("strategyRunner"), null));
+        var updated = RuleFunctions.createStrategyPortfolio(price, 3, (StrategyRunner) context.get("strategyRunner"), held);
         assertNotSame(held, updated);
         assertNull(held.getQuantity());
         assertEquals(StrategyPortfolio.builder().ticker("HELD").strategyRunnerId(7L).build(), updated);

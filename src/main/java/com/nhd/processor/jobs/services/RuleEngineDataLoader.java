@@ -9,7 +9,9 @@ import com.nhd.processor.models.MomentumZStats;
 import com.nhd.processor.models.MomentumZStatsScore;
 import com.nhd.processor.models.StockPrice;
 import com.nhd.processor.models.StockStats;
+import com.nhd.processor.models.StrategyPortfolio;
 import com.nhd.processor.models.StrategyRunner;
+import com.nhd.processor.re.services.RuleFunctions;
 import com.nhd.processor.services.MomentumStatsService;
 import com.nhd.processor.services.StockPriceService;
 import com.nhd.processor.services.StockStatsService;
@@ -31,11 +33,15 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -144,6 +150,39 @@ public class RuleEngineDataLoader {
                 }
             }
         }
+        loadRetainedHoldingPrices(context, startDate);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void loadRetainedHoldingPrices(Map<String, Object> context, LocalDate date) {
+        if (!(context.get("strategyRunner") instanceof StrategyRunner runner)
+                || !(context.get("stockPriceList") instanceof List<?>)) {
+            return;
+        }
+        List<StrategyPortfolio> holdings = (List<StrategyPortfolio>) context.get("strategyPortfolioList");
+        if (holdings == null || runner.getLastCalibrationDate() == null) {
+            return;
+        }
+        List<StockPrice> prices = (List<StockPrice>) context.get("stockPriceList");
+        Set<String> pricedTickers = prices.stream()
+            .filter(Objects::nonNull)
+            .filter(price -> date.equals(price.getPriceDate()))
+            .map(StockPrice::getTicker)
+            .collect(Collectors.toSet());
+        List<String> missingTickers = holdings.stream()
+            .filter(Objects::nonNull)
+            .filter(holding -> runner.getLastCalibrationDate().equals(holding.getRebalanceDate()))
+            .map(StrategyPortfolio::getTicker)
+            .filter(Objects::nonNull)
+            .filter(ticker -> !pricedTickers.contains(ticker))
+            .distinct()
+            .toList();
+        if (!missingTickers.isEmpty()) {
+            log.info("Loading retained holding prices for runner {} on {}: {}", runner.getName(), date, missingTickers);
+            prices.addAll(stockPriceService.getStockPricesFromDate(date, missingTickers).stream()
+                .filter(price -> date.equals(price.getPriceDate()))
+                .toList());
+        }
     }
 
     @SuppressWarnings("unchecked")
@@ -215,13 +254,22 @@ public class RuleEngineDataLoader {
             : List.of(rule.getSourceTables().split(","));
         String destinationTable = rule.getDestinationTable();
         if("STOCK_PRICE".equals(destinationTable) && sourceTables.contains("LOAD_BSP_TICKER")){
-            List<?> bspList = (List<?>) context.get("bspList");
-            if (bspList != null) {
-                List<StockPrice> target = Stream.generate(StockPrice::new)
-                        .limit(bspList.size())
-                        .collect(Collectors.toCollection(() -> new ArrayList<>(bspList.size())));
-                context.put("stockPriceList", target);
+            @SuppressWarnings("unchecked")
+            List<LoadBspTickerDTO> bspList = (List<LoadBspTickerDTO>) context.get("bspList");
+            if (bspList == null) {
+                return;
             }
+            Set<List<Object>> seen = new HashSet<>();
+            List<StockPrice> target = bspList.stream()
+                .filter(item -> item != null && seen.add(Arrays.asList(item.getTicker(), item.getPriceDate())))
+                .map(item -> {
+                    StockPrice sp = new StockPrice();
+                    sp.setTicker(item.getTicker());
+                    sp.setPriceDate(RuleFunctions.parseDate_ddMonyyyy(item.getPriceDate()));
+                    return sp;
+                })
+                .collect(Collectors.toCollection(ArrayList::new));
+            context.put("stockPriceList", target);
         }
         if("STOCK_STATS".equals(destinationTable) && sourceTables.contains("STOCK_PRICE")){
             List<?> stockPrices = (List<?>) context.get("stockPriceList");

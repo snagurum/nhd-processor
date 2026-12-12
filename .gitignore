@@ -3,3 +3,6 @@ target/**
 .idea/**
 .idea/compiler.xml
 .git/**
+
+src/main/java/com/nhd/processor/config/CorsConfig.java
+src/main/resources/rules/

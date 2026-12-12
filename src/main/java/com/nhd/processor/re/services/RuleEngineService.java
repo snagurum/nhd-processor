@@ -32,22 +32,25 @@ public class RuleEngineService {
         ParserConfiguration configuration = new ParserConfiguration();
         configuration.setClassLoader(RuleEngineService.class.getClassLoader());
         try {
-            // configuration.addImport("findNewStockStats",
-            //         RuleFunctions.class.getMethod("findNewStockStats", List.class, List.class));
-            // configuration.addImport("findPortfoliosToRedeem",
-            //         RuleFunctions.class.getMethod("findPortfoliosToRedeem", List.class, List.class));
-            // configuration.addImport("createStrategyPortfolio", RuleFunctions.class.getMethod("createStrategyPortfolio",
-            //         StockPrice.class, Number.class,  StrategyRunner.class, StrategyPortfolio.class));
             configuration.addImport("topBy",
                     RuleFunctions.class.getMethod("topBy", List.class, String.class, int.class));
+            configuration.addImport("sort", RuleFunctions.class.getMethod("sort", List.class, String.class, String[].class));
             configuration.addImport("subtractList",
                     RuleFunctions.class.getMethod("subtractList", List.class, List.class));
+            for (String operation : List.of("difference", "intersection", "union", "symetricDifference")) {
+                configuration.addImport(operation, RuleFunctions.class.getMethod(operation,
+                    List.class, List.class, String[].class));
+            }
             configuration.addImport("mapBy",
                     RuleFunctions.class.getMethod("mapBy", List.class, String.class));
             configuration.addImport("filter",
                     RuleFunctions.class.getMethod("filter", List.class, String.class, String.class, Object.class));
             configuration.addImport("filterByField",
                     RuleFunctions.class.getMethod("filterByField", List.class, String.class, String.class, String.class));
+            configuration.addImport("filterByMatchingField", RuleFunctions.class.getMethod("filterByMatchingField",
+                    List.class, List.class, String.class, String.class, String.class));
+            configuration.addImport("filterByMatchingFields", RuleFunctions.class.getMethod("filterByMatchingFields",
+                    List.class, List.class, List.class, String.class, String.class, String.class));
             configuration.addImport("extractField",
                     RuleFunctions.class.getMethod("extractField", List.class, String.class));
             configuration.addImport("logInfo", RuleFunctions.class.getMethod("logInfo", String.class, List.class));
@@ -55,6 +58,8 @@ public class RuleEngineService {
             configuration.addImport("logTrace", RuleFunctions.class.getMethod("logTrace", String.class, List.class));
             configuration.addImport("parseDate_ddMonyyyy",
                     RuleFunctions.class.getMethod("parseDate_ddMonyyyy", String.class));
+            configuration.addImport("toBigDecimal", RuleFunctions.class.getMethod("toBigDecimal", String.class));
+            configuration.addImport("toLong", RuleFunctions.class.getMethod("toLong", String.class));
             configuration.addImport("StrategyPortfolio", StrategyPortfolio.class);
             configuration.addImport("StrategyTrade", StrategyTrade.class);
             configuration.addImport("rebalanceStrategyPortfolios",

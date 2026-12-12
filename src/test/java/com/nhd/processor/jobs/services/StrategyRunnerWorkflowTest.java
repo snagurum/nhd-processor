@@ -3,6 +3,7 @@ package com.nhd.processor.jobs.services;
 import com.nhd.processor.config.ProcessorProperties;
 import com.nhd.processor.controllers.JobController;
 import com.nhd.processor.dto.RuleDTO;
+import com.nhd.processor.models.StockPrice;
 import com.nhd.processor.models.StrategyPortfolio;
 import com.nhd.processor.models.StrategyRunner;
 import com.nhd.processor.models.StrategyTrade;
@@ -22,6 +23,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -39,6 +41,41 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class StrategyRunnerWorkflowTest {
+
+    @Test
+    void loadsExactDatePricesForRetainedHoldingsOutsideCandidateUniverse() {
+        var prices = mock(StockPriceService.class);
+        var strategies = mock(StrategyService.class);
+        var loader = new RuleEngineDataLoader("http://localhost", null, prices, null, null,
+            strategies, null, null, new ProcessorProperties());
+        var date = LocalDate.of(2024, 4, 18);
+        var previous = date.minusMonths(1);
+        var runner = StrategyRunner.builder().name("DP").lastCalibrationDate(previous).build();
+        var candidate = new StockPrice();
+        candidate.setTicker("NEW");
+        candidate.setPriceDate(date);
+        var retained = new StockPrice();
+        retained.setTicker("UPL");
+        retained.setPriceDate(date);
+        var future = new StockPrice();
+        future.setTicker("UPL");
+        future.setPriceDate(date.plusDays(1));
+        when(prices.getStockPricesFromDate(date, List.of("NEW"))).thenReturn(List.of(candidate));
+        when(prices.getStockPricesFromDate(date, List.of("UPL"))).thenReturn(List.of(retained, future));
+        when(strategies.getStrategyPortfolios("DP")).thenReturn(List.of(
+            StrategyPortfolio.builder().ticker("UPL").rebalanceDate(previous).build(),
+            StrategyPortfolio.builder().ticker("NEW").rebalanceDate(previous).build(),
+            StrategyPortfolio.builder().ticker("SOLD").rebalanceDate(previous.minusMonths(1)).build()));
+        var rule = new RuleDTO();
+        rule.setSourceTables("STOCK_PRICE,STRATEGY_PORTFOLIO");
+        Map<String, Object> context = new HashMap<>();
+        context.put("strategyRunner", runner);
+
+        loader.loadSourceTableDataForFromDate(context, rule, date, List.of("NEW"), "Nifty50");
+
+        assertEquals(List.of(candidate, retained), context.get("stockPriceList"));
+        verify(prices).getStockPricesFromDate(date, List.of("UPL"));
+    }
 
     @Test
     void loadsOneCompleteContextPerTickerWithThreeSources() {

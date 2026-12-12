@@ -16,6 +16,7 @@ public class StrategyPortfolioBalance {
 
     private Long id;
     private BigDecimal balance;
+    private BigDecimal portfolioValue;
     private BigDecimal sellValue;
     private BigDecimal buyValue;
     private LocalDate rebalanceDate;
