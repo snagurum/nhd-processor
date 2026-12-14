@@ -44,14 +44,14 @@ class StrategyPortfolioValuationTest {
     }
 
     @Test
-    void bothRebalancersPersistRetainedHoldingsAtCurrentLtpWithoutCash() {
+    void bothRebalancersHandleIdenticalDuplicatePricesWithoutDoubleCountingValue() {
         for (boolean allOps : new boolean[] {false, true}) {
             var runner = StrategyRunner.builder().id(7L).lastCalibrationDate(date.minusDays(1))
                 .initialFund(new BigDecimal("100")).build();
             var holdings = new ArrayList<>(List.of(holding("AAA", date.minusDays(1), "2")));
             var trades = new ArrayList<StrategyTrade>();
             var balances = new ArrayList<StrategyPortfolioBalance>();
-            var prices = List.of(price("AAA", date, "7"));
+            var prices = List.of(price("AAA", date, "7"), price("AAA", date, "7"));
             if (allOps) {
                 RuleFunctions.rebalanceStrategyPortfoliosAllOps(
                     List.of(StockStats.builder().ticker("AAA").build()), prices, holdings, trades,

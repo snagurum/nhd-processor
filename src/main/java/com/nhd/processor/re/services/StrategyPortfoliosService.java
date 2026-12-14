@@ -32,6 +32,7 @@ public class StrategyPortfoliosService {
             .filter(p -> rebalanceDate.equals(p.getPriceDate()))
             .filter(p -> p.getLtp() != null)
             .filter(p -> p.getLtp().compareTo(BigDecimal.ZERO) > 0)
+            .distinct()
             .collect(Collectors.toMap(
                 StockPrice::getTicker,
                 Function.identity()
@@ -219,6 +220,7 @@ public class StrategyPortfoliosService {
             .filter(Objects::nonNull)
             .filter(price -> rebalanceDate.equals(price.getPriceDate()))
             .filter(price -> price.getLtp() != null && price.getLtp().signum() >= 0)
+            .distinct()
             .collect(Collectors.toMap(StockPrice::getTicker, Function.identity()));
         BigDecimal total = BigDecimal.ZERO;
         for (StrategyPortfolio portfolio : portfolios) {

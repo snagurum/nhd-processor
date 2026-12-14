@@ -402,6 +402,7 @@ public class RuleFunctions {
 
         LocalDate executionPriceDate = priceDate;
         Map<String, StockPrice> stockPricesMap = stockPriceList.stream()
+            .distinct()
             .collect(Collectors.toMap(
                 StockPrice::getTicker,
                 Function.identity()
