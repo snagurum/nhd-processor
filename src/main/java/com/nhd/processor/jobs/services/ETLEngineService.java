@@ -114,6 +114,11 @@ public class ETLEngineService {
     public void executeRuleForFromDate(RuleDTO rule, LocalDate startDate , List<String> tickers, String tickerListName){
         Map<String, Object> jobContext = new HashMap<>();
         DbPersistenceService.PersistenceBuffer buffer = dbPersistenceService.newBuffer();
+        if ("LOAD_CA".equals(rule.getSourceTables())) {
+            executeRuleForDate(rule, startDate, tickers, tickerListName, jobContext, buffer);
+            dbPersistenceService.flushData(buffer, true);
+            return;
+        }
         Map<LocalDate, LocalDate> tradingDates = ruleEngineDataLoaderService.getDistinctTradingDates();
         startDate.datesUntil(LocalDate.now())
             .filter(tradingDates::containsKey)

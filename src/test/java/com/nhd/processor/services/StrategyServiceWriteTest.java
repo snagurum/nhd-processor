@@ -36,7 +36,7 @@ class StrategyServiceWriteTest {
 
     @Test
     void flushesBothStrategyDestinationsAndRetriesOnlyPendingRows() {
-        var persistence = new DbPersistenceService(null, null, null, service, new ProcessorProperties());
+        var persistence = new DbPersistenceService(null, null, null, service, new ProcessorProperties(), null);
         var buffer = persistence.newBuffer();
         Map<String, Object> context = new HashMap<>();
         context.put("strategyPortfolioList", List.of(StrategyPortfolio.builder().strategyRunnerId(7L).build()));

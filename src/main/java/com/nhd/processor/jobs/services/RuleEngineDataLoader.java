@@ -1,17 +1,19 @@
 package com.nhd.processor.jobs.services;
 
-import com.nhd.processor.dto.BspSearchResponse;
 import com.nhd.processor.config.ProcessorProperties;
+import com.nhd.processor.dto.BspSearchResponse;
 import com.nhd.processor.dto.LoadBspTickerDTO;
 import com.nhd.processor.dto.RuleDTO;
 import com.nhd.processor.models.MomentumStats;
 import com.nhd.processor.models.MomentumZStats;
 import com.nhd.processor.models.MomentumZStatsScore;
+import com.nhd.processor.models.Ca;
 import com.nhd.processor.models.StockPrice;
 import com.nhd.processor.models.StockStats;
 import com.nhd.processor.models.StrategyPortfolio;
 import com.nhd.processor.models.StrategyRunner;
 import com.nhd.processor.re.services.RuleFunctions;
+import com.nhd.processor.services.CorporateActionService;
 import com.nhd.processor.services.MomentumStatsService;
 import com.nhd.processor.services.StockPriceService;
 import com.nhd.processor.services.StockStatsService;
@@ -26,8 +28,9 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+
+import lombok.extern.slf4j.Slf4j;
+
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
@@ -46,8 +49,9 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 @Service
+@Slf4j
 public class RuleEngineDataLoader {
-    private static final Logger log = LoggerFactory.getLogger(RuleEngineDataLoader.class);
+    private final CorporateActionService corporateActionService;
 
     private static DateTimeFormatter DF_DDMMMYYYY = DateTimeFormatter.ofPattern("dd-MMM-yyyy", Locale.ENGLISH);
 
@@ -69,7 +73,8 @@ public class RuleEngineDataLoader {
         , StrategyService strategyService
         , StockService stockService
         , ObjectMapper objectMapper
-        , ProcessorProperties properties){
+        , ProcessorProperties properties, CorporateActionService corporateActionService){
+        this.corporateActionService = corporateActionService;
         this.loaderUrl = loaderUrl;
         this.restTemplate = restTemplate;
         this.stockPriceService = stockPriceService;
@@ -106,6 +111,7 @@ public class RuleEngineDataLoader {
 
         for (String sourceTable : sourceTables) {
             switch (sourceTable.trim()) {
+                case "LOAD_CA" -> context.put("loadCaList", corporateActionService.loadFrom(startDate, tickers));
                 case "LOAD_BSP_TICKER" -> {
                     List<LoadBspTickerDTO> existing = (List<LoadBspTickerDTO>) context.computeIfAbsent("bspList", k -> new ArrayList<>());
                     existing.addAll(getLoaderBsp(startDate, tickers));
@@ -253,6 +259,11 @@ public class RuleEngineDataLoader {
             ? List.of()
             : List.of(rule.getSourceTables().split(","));
         String destinationTable = rule.getDestinationTable();
+        if ("CA".equals(destinationTable) && sourceTables.contains("LOAD_CA")) {
+            List<?> actions = (List<?>) context.get("loadCaList");
+            context.put("caList", actions.stream().map(action -> new Ca())
+                .collect(Collectors.toCollection(ArrayList::new)));
+        }
         if("STOCK_PRICE".equals(destinationTable) && sourceTables.contains("LOAD_BSP_TICKER")){
             @SuppressWarnings("unchecked")
             List<LoadBspTickerDTO> bspList = (List<LoadBspTickerDTO>) context.get("bspList");

@@ -106,7 +106,7 @@ class StocksDataHttpTest {
     void failedBatchDoesNotClearRuleOutputAndRetryResendsIt() {
         var persistence = new DbPersistenceService(new StockStatsService(client,new ProcessorProperties()),prices,
                 new MomentumStatsService(client), new StrategyService(new StrategyDataClient(new RestTemplate(), "http://localhost:8083/pf")),
-                new ProcessorProperties());
+                new ProcessorProperties(), null);
         var buffer = persistence.newBuffer();
         var rows = List.of(price("A"),price("B"),price("C"));
         Map<String,Object> context = new HashMap<>();

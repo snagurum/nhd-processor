@@ -4,12 +4,14 @@ import com.nhd.processor.config.ProcessorProperties;
 import com.nhd.processor.models.MomentumStats;
 import com.nhd.processor.models.MomentumZStats;
 import com.nhd.processor.models.MomentumZStatsScore;
+import com.nhd.processor.models.Ca;
 import com.nhd.processor.models.StockPrice;
 import com.nhd.processor.models.StockStats;
 import com.nhd.processor.models.StrategyPortfolio;
 import com.nhd.processor.models.StrategyPortfolioBalance;
 import com.nhd.processor.models.StrategyRunner;
 import com.nhd.processor.models.StrategyTrade;
+import com.nhd.processor.services.CorporateActionService;
 import com.nhd.processor.services.MomentumStatsService;
 import com.nhd.processor.services.StockPriceService;
 import com.nhd.processor.services.StockStatsService;
@@ -34,6 +36,7 @@ public class DbPersistenceService {
     private final MomentumStatsService momentumStatsService;
     private final StrategyService strategyService;
     private final ProcessorProperties properties;
+    private final CorporateActionService corporateActionService;
 
     public PersistenceBuffer newBuffer(){
         return new PersistenceBuffer();
@@ -54,6 +57,13 @@ public class DbPersistenceService {
 
     @SuppressWarnings ("unchecked")
     public void flushData(PersistenceBuffer buffer, boolean flushAnyways){
+        if (flushAnyways) {
+            List<Ca> actions = (List<Ca>) buffer.cachedDBdata.get("caList");
+            if (actions != null && !actions.isEmpty()) {
+                corporateActionService.saveAll(actions);
+                actions.clear();
+            }
+        }
 
         List<StockPrice> stockPricesList = (List<StockPrice>) buffer.cachedDBdata.get("stockPriceList");
         if(stockPricesList != null && (flushAnyways || stockPricesList.size() > properties.getPersistenceFlushStockPrice())){
@@ -128,6 +138,14 @@ public class DbPersistenceService {
 
         boolean clearContext = destinations.isEmpty();
         for (String destinationTable : destinations) {
+            if ("CA".equals(destinationTable)) {
+                List<Ca> actions = (List<Ca>) context.get("caList");
+                if (actions != null) {
+                    List<Ca> pending = (List<Ca>) buffer.cachedDBdata.computeIfAbsent(
+                        "caList", key -> new ArrayList<Ca>());
+                    pending.addAll(actions);
+                }
+            }
             if ("STOCK_PRICE".equals(destinationTable)) {
                 List<StockPrice> incomingData = (List<StockPrice>) context.get("stockPriceList");
                 if (incomingData == null || incomingData.isEmpty()) continue;

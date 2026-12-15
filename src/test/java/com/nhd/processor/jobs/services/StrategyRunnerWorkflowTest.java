@@ -47,7 +47,7 @@ class StrategyRunnerWorkflowTest {
         var prices = mock(StockPriceService.class);
         var strategies = mock(StrategyService.class);
         var loader = new RuleEngineDataLoader("http://localhost", null, prices, null, null,
-            strategies, null, null, new ProcessorProperties());
+            strategies, null, null, new ProcessorProperties(), null);
         var date = LocalDate.of(2024, 4, 18);
         var previous = date.minusMonths(1);
         var runner = StrategyRunner.builder().name("DP").lastCalibrationDate(previous).build();
@@ -81,7 +81,7 @@ class StrategyRunnerWorkflowTest {
     void loadsOneCompleteContextPerTickerWithThreeSources() {
         var prices = mock(StockPriceService.class);
         var loader = spy(new RuleEngineDataLoader("http://localhost", null, prices, null, null,
-            null, null, null, new ProcessorProperties()));
+            null, null, null, new ProcessorProperties(), null));
         var rule = new RuleDTO();
         rule.setSourceTables("STOCK_PRICE,df,TRADING_DATES");
         rule.setDestinationTable("STOCK_STATS");
@@ -104,8 +104,8 @@ class StrategyRunnerWorkflowTest {
         var strategyService = mock(StrategyService.class);
         var properties = new ProcessorProperties();
         var loader = spy(new RuleEngineDataLoader("http://localhost", null, null, null, null,
-            strategyService, null, null, properties));
-        var persistence = new DbPersistenceService(null, null, null, strategyService, properties);
+            strategyService, null, null, properties, null));
+        var persistence = new DbPersistenceService(null, null, null, strategyService, properties, null);
         var tickerLists = mock(TickerListService.class);
         var tickerList = new TickerList();
         tickerList.setTickerList("TCS,INFY");
